@@ -132,22 +132,30 @@
 .mini-brand:active .mark path { stroke: #659f24; }
 .zoom-toggle { display: none; }
 
-@media (max-width: 850px) and (hover: none) and (pointer: coarse) {
+@media (hover: none) and (pointer: coarse) {
   .shell { min-height: 100dvh; }
-  .shell:not(.zoom-enabled), .shell:not(.zoom-enabled) #transcript { touch-action: pan-x pan-y; }
-  .foot { align-items: center; flex-wrap: wrap; gap: 5px 12px; }
+  .shell:not(.zoom-enabled), .shell:not(.zoom-enabled) #transcript { touch-action: manipulation; touch-action: pan-x pan-y; }
+  .bar .preview { display: none; }
   .zoom-toggle {
     display: block;
     min-height: 44px;
-    width: 100%;
     border: 0;
-    background: none;
+    background: transparent;
     color: var(--muted);
-    padding: 4px 0;
-    text-align: left;
+    padding: 4px 0 4px 8px;
+    text-align: right;
     font-size: 12px;
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  .zoom-recovery {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border-left: 3px solid #659f24;
+    background: #e8f1d8;
+    color: #23351b;
+    font-size: 15px;
+    line-height: 1.45;
   }
 }
 

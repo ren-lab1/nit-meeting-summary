@@ -8,6 +8,92 @@ function touchFeedback(pattern = 10) {
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try { navigator.vibrate(pattern); } catch { /* The browser may refuse haptics. */ }
 }
+// iOS Safari can ignore viewport scale limits, so also cancel zoom gestures.
+// A page already enlarged must always be able to return to its original scale.
+function useMobileZoom(allowZoom) {
+  const [recovering, setRecovering] = useState(false);
+  useEffect(() => {
+    const mobile = window.matchMedia('(hover: none) and (pointer: coarse)');
+    const viewport = document.querySelector('meta[name="viewport"]');
+    const originalViewport = viewport?.getAttribute('content') || 'width=device-width, initial-scale=1';
+    const visual = window.visualViewport;
+    const zoomed = () => (visual?.scale ?? 1) > 1.02;
+    let inGesture = false;
+    let returning = false;
+    let tapStart = null;
+    let lastTap = null;
+    const locked = () => mobile.matches && !allowZoom && !returning && !zoomed();
+    function sync() {
+      const recovery = mobile.matches && !allowZoom && (zoomed() || returning);
+      setRecovering(recovery);
+      const content = locked() ? `${originalViewport}, maximum-scale=1, user-scalable=no` : originalViewport;
+      if (viewport?.getAttribute('content') !== content) viewport?.setAttribute('content', content);
+    }
+    function beginGesture() {
+      if (!inGesture) {
+        inGesture = true;
+        returning = zoomed();
+        tapStart = lastTap = null;
+        sync();
+      }
+    }
+    function preventZoom(event) {
+      if (!mobile.matches || allowZoom) return;
+      beginGesture();
+      if (!returning && event.cancelable) event.preventDefault();
+    }
+    function finishGesture() {
+      inGesture = returning = false;
+      sync();
+    }
+    function touchStart(event) {
+      if (!mobile.matches || allowZoom) return;
+      if (event.touches.length >= 2) { preventZoom(event); return; }
+      const editable = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]');
+      if (editable || zoomed()) { tapStart = lastTap = null; return; }
+      const touch = event.touches[0];
+      if (touch) tapStart = { x: touch.clientX, y: touch.clientY, time: performance.now(), moved: false };
+    }
+    function touchMove(event) {
+      if (event.touches.length >= 2) { preventZoom(event); return; }
+      const touch = event.touches[0];
+      if (tapStart && touch && Math.hypot(touch.clientX - tapStart.x, touch.clientY - tapStart.y) > 12) tapStart.moved = true;
+    }
+    function touchEnd(event) {
+      if (inGesture && event.touches.length < 2) { finishGesture(); return; }
+      if (!locked() || event.touches.length || !tapStart) return;
+      const now = performance.now();
+      if (!tapStart.moved && now - tapStart.time < 300) {
+        if (lastTap && now - lastTap.time < 300 && Math.hypot(tapStart.x - lastTap.x, tapStart.y - lastTap.y) < 30) {
+          if (event.cancelable) event.preventDefault();
+          lastTap = null;
+        } else lastTap = { ...tapStart, time: now };
+      } else lastTap = null;
+      tapStart = null;
+    }
+    function touchCancel() { tapStart = lastTap = null; finishGesture(); }
+    function gestureEnd(event) {
+      if (inGesture && mobile.matches && !allowZoom && !returning && event.cancelable) event.preventDefault();
+      finishGesture();
+    }
+    const events = { touchstart: touchStart, touchmove: touchMove, touchend: touchEnd, touchcancel: touchCancel,
+      gesturestart: preventZoom, gesturechange: preventZoom, gestureend: gestureEnd };
+    const options = { capture: true, passive: false };
+    Object.entries(events).forEach(([name, handler]) => document.addEventListener(name, handler, options));
+    visual?.addEventListener('resize', sync);
+    mobile.addEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    sync();
+    return () => {
+      Object.entries(events).forEach(([name, handler]) => document.removeEventListener(name, handler, true));
+      visual?.removeEventListener('resize', sync);
+      mobile.removeEventListener('change', sync);
+      window.removeEventListener('resize', sync);
+      viewport?.setAttribute('content', originalViewport);
+    };
+  }, [allowZoom]);
+  return recovering;
+}
 function plural(n) {
   return n % 100 >= 11 && n % 100 <= 14 ? 'задач' : n % 10 === 1 ? 'задача' : n % 10 >= 2 && n % 10 <= 4 ? 'задачи' : 'задач';
 }
@@ -67,6 +153,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [allowZoom, setAllowZoom] = useState(false);
+  const recoveringZoom = useMobileZoom(allowZoom);
   const [brandActive, setBrandActive] = useState(false);
   const brandTimer = useRef(null);
   const pending = useRef(false);
@@ -120,8 +207,9 @@ export default function Home() {
     const type = event.pointerType === 'mouse' ? 'mouse' : 'touch';
     if (document.documentElement.dataset.input !== type) document.documentElement.dataset.input = type;
   }
-  return <div className={allowZoom ? 'shell zoom-enabled' : 'shell'} data-brand-active={brandActive || undefined} onPointerOver={pointer}>
-    <header className="bar"><button type="button" className="mini-brand brand-tap" onClick={activateBrand} aria-label="Нить — к началу страницы"><span className="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M3 9c6-7 11 7 17 0s9-2 9-2M3 16c6-7 11 7 17 0s9-2 9-2M3 23c6-7 11 7 17 0s9-2 9-2" stroke="#191e1c" strokeWidth="1.8" strokeLinecap="round"/></svg></span>Нить</button><span className="preview">Разбор встреч</span></header>
+  return <div className={allowZoom || recoveringZoom ? 'shell zoom-enabled' : 'shell'} data-brand-active={brandActive || undefined} onPointerOver={pointer}>
+    <header className="bar"><button type="button" className="mini-brand brand-tap" onClick={activateBrand} aria-label="Нить — к началу страницы"><span className="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M3 9c6-7 11 7 17 0s9-2 9-2M3 16c6-7 11 7 17 0s9-2 9-2M3 23c6-7 11 7 17 0s9-2 9-2" stroke="#191e1c" strokeWidth="1.8" strokeLinecap="round"/></svg></span>Нить</button><span className="preview">Разбор встреч</span><button type="button" className="zoom-toggle" aria-pressed={allowZoom} aria-label="Разрешить масштаб страницы" onClick={() => { touchFeedback(8); setAllowZoom(value => !value); }}>{allowZoom ? 'Отключить масштаб' : 'Разрешить масштаб'}</button></header>
+    {recoveringZoom && <p className="zoom-recovery" role="status">Сведите два пальца, чтобы вернуть масштаб 100%. После этого приближение снова отключится.</p>}
     <main>
       <div className="hero"><div><h1 className="wordmark" aria-label="Нить"><button type="button" className="wordmark-tap brand-tap" onClick={activateBrand} aria-label="Нить — к началу страницы">Нить<span className="period">.</span></button></h1><p>Из разговора — в ясный план действий.</p></div><ThreadArt/></div>
       <div className="workspace">
@@ -145,6 +233,6 @@ export default function Home() {
         </section>
       </div>
     </main>
-    <footer className="foot"><span>Нить · итоги встреч</span><span>ИИ через Groq</span><button type="button" className="zoom-toggle" aria-pressed={allowZoom} onClick={() => { touchFeedback(8); setAllowZoom(value => !value); }}>Масштаб страницы: {allowZoom ? 'вкл.' : 'выкл.'}</button></footer>
+    <footer className="foot"><span>Нить · итоги встреч</span><span>ИИ через Groq</span></footer>
   </div>;
 }
