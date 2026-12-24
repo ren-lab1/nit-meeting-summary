@@ -72,6 +72,7 @@ export default function Home() {
     if (pending.current) return;
     if (!text.trim()) { setError('Введите текст встречи.'); textarea.current?.focus(); return; }
     pending.current = true; setLoading(true); setError(''); setResult(null);
+    if (window.matchMedia('(max-width: 850px)').matches) textarea.current?.blur();
     try {
       const response = await fetch('/api/analyze', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -83,7 +84,7 @@ export default function Home() {
       if (typeof data.summary !== 'string' || !Array.isArray(data.tasks)) throw new Error('Получен некорректный результат.');
       setResult(data);
       // Let mobile users see the outcome after the request finishes.
-      if (window.matchMedia('(max-width: 760px)').matches) {
+      if (window.matchMedia('(max-width: 850px)').matches) {
         requestAnimationFrame(() => output.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
       }
     } catch (e) {
@@ -100,7 +101,7 @@ export default function Home() {
       <div className="hero"><div><h1 className="wordmark" aria-label="Нить">Нить<span className="period">.</span></h1><p>Из разговора — в ясный план действий.</p></div><ThreadArt/></div>
       <div className="workspace">
         <form className="panel" aria-labelledby="input-title" onSubmit={analyze}>
-          <div className="panel-top"><h2 className="panel-title" id="input-title"><span className="step" aria-hidden="true">01</span>Текст встречи</h2><button className="secondary" type="button" disabled={loading} onClick={() => changeText(EXAMPLE)}>Заполнить пример</button></div>
+          <div className="panel-top"><h2 className="panel-title" id="input-title"><span className="step" aria-hidden="true">01</span>Текст встречи</h2><button className="secondary" type="button" disabled={loading} onClick={() => changeText(EXAMPLE)}>{text === EXAMPLE ? 'Пример заполнен' : 'Заполнить пример'}</button></div>
           <label className="sr-only" htmlFor="transcript">Расшифровка встречи</label>
           <textarea id="transcript" ref={textarea} maxLength={MAX} value={text} onChange={e => changeText(e.target.value)} disabled={loading} placeholder="Вставьте текст встречи…" aria-describedby="input-counter privacy-info" aria-invalid={Boolean(error && !text.trim())}/>
           <div className="counter" id="input-counter"><span>До 20 000 символов</span><span>{text.length.toLocaleString('ru-RU')} символов</span></div>
