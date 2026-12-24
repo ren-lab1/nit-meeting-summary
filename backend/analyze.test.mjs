@@ -73,3 +73,40 @@ test('explicit launch commitment stays a task',()=>{
   const d=normalizeResult({summary:'План запуска.',tasks:[{title:'Запуск первой версии',evidence:text,assignee:'Аня',assigneeEvidence:text,deadline:'в пятницу',deadlineEvidence:text}]},text);
   assert.equal(d.tasks.length,1);
 });
+
+
+test('assignee evidence may include adjacent introduction and task', () => {
+  for (const name of ['Миха', 'Миша', 'Зоя', 'Alex', 'Nika_7', 'Иван Петров', 'Лёша']) {
+    const action = 'До среды подготовлю отчёт.';
+    const text = `Я ${name}. ${action}`;
+    const task = {title:'Подготовить отчёт', evidence:action, assignee:name,
+      assigneeEvidence:text, deadline:'До среды', deadlineEvidence:action};
+    assert.equal(normalizeResult({summary:'План.',tasks:[task]},text).tasks[0].assignee,name);
+  }
+});
+test('assignee can be explicitly recorded after the task', () => {
+  const action = 'До среды проверить форму.';
+  const text = action + '\nОтветственный: Жека';
+  const task = {title:'Проверить форму', evidence:action, assignee:'Жека',
+    assigneeEvidence:text, deadline:'До среды', deadlineEvidence:action};
+  assert.equal(normalizeResult({summary:'План.',tasks:[task]},text).tasks[0].assignee,'Жека');
+});
+test('unrelated or partial names still do not assign a task', () => {
+  const action = 'Проверить форму до среды.';
+  const text = 'Миша обсуждал дизайн. ' + action;
+  const task = {title:'Проверить форму', evidence:action, assignee:'Миша',
+    assigneeEvidence:'Миша обсуждал дизайн.', deadline:'до среды', deadlineEvidence:action};
+  assert.equal(normalizeResult({summary:'План.',tasks:[task]},text).tasks[0].assignee,null);
+  const partial = { ...task, assignee:'Миш', assigneeEvidence:text };
+  assert.equal(normalizeResult({summary:'План.',tasks:[partial]},text).tasks[0].assignee,null);
+});
+
+test('short note with name on a separate line retains assignee', () => {
+  const action = 'Задача: выполнить монтаж до среды.';
+  const text = 'Миха. ' + action;
+  const task = {title:'Выполнить монтаж', evidence:action, assignee:'Миха', assigneeEvidence:text,
+    deadline:'до среды', deadlineEvidence:action};
+  const result = normalizeResult({summary:'План.',tasks:[task]},text).tasks[0];
+  assert.equal(result.assignee,'Миха');
+  assert.equal(result.deadline,'до среды');
+});
