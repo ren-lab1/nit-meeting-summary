@@ -1,0 +1,39 @@
+/* Keep the input independent of the growing task list. */
+.workspace {
+  align-items: start;
+}
+.workspace > form.panel {
+  align-self: start;
+}
+.workspace #transcript {
+  background: #f7f9f5;
+  border-color: #d7dfd1;
+}
+.workspace .task {
+  background: #fcfcfa;
+  border: 1px solid #cbd1c6;
+  border-radius: 12px;
+  padding: 14px 15px;
+  margin-block: 8px;
+}
+
+.workspace .result-summary {
+  background: #fcfcfa;
+  border: 1px solid #cbd1c6;
+  border-radius: 12px;
+}
+.workspace .result-summary .subhead {
+  font-weight: 700;
+}
+.workspace .result-summary .summary-text {
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.workspace .summary-copy {
+  display: grid;
+  gap: 7px;
+}
+.workspace .summary-copy .summary-text {
+  margin: 0;
+}
