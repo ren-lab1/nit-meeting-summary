@@ -110,12 +110,24 @@
 }
 
 /* The logo is also a keyboard-accessible return-to-top control. */
-.brand-tap { border: 0; background: none; padding: 0; color: inherit; }
+.brand-tap {
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+}
+.wordmark { -webkit-tap-highlight-color: transparent; }
+.brand-tap:focus:not(:focus-visible) { outline: none; }
+.brand-tap:focus-visible { outline: 2px solid #00705f; outline-offset: 3px; border-radius: 4px; }
 .wordmark-tap { font: inherit; letter-spacing: inherit; color: inherit; line-height: inherit; text-align: left; }
 .mini-brand.brand-tap { min-height: 44px; }
 .brand-tap .mark path { transition: stroke 180ms ease; }
 .shell[data-brand-active="true"] .wordmark .period,
-.wordmark-tap:active .period { color: #a9de59; -webkit-text-stroke: 1px #232b25; }
+.wordmark-tap:active .period { color: #a9de59; -webkit-text-stroke: 0; text-shadow: 0 0 6px #b5dd82; transform: none; }
 .shell[data-brand-active="true"] .mark path,
 .mini-brand:active .mark path { stroke: #659f24; }
 .zoom-toggle { display: none; }
@@ -148,8 +160,8 @@
   .badge[data-complete="true"] { background: #d7edb3; color: #31551b; }
 }
 @keyframes logo-feedback {
-  0%, 100% { transform: none; }
-  45% { transform: translateY(-4px) scale(1.1); }
+  0%, 100% { text-shadow: 0 0 2px #b5dd82; }
+  45% { text-shadow: 0 0 9px #a9de59; }
 }
 @keyframes submit-confirm {
   0%, 100% { box-shadow: 0 3px 0 #20271d; }
