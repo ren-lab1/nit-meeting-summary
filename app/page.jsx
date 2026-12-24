@@ -1,8 +1,13 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const EXAMPLE = 'Аня: Мы согласовали запуск первой версии в пятницу. Собрали обратную связь от команды.\n\nБорис: Я проверю форму регистрации к четвергу.\n\nАня: Я подготовлю обновлённый макет. И ещё нужно проверить мобильную версию, но пока не решили, кто возьмёт это на себя.';
 const MAX = 20000;
+function touchFeedback(pattern = 10) {
+  if (!window.matchMedia('(pointer: coarse)').matches || typeof navigator.vibrate !== 'function') return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  try { navigator.vibrate(pattern); } catch { /* The browser may refuse haptics. */ }
+}
 function plural(n) {
   return n % 100 >= 11 && n % 100 <= 14 ? 'задач' : n % 10 === 1 ? 'задача' : n % 10 >= 2 && n % 10 <= 4 ? 'задачи' : 'задач';
 }
@@ -61,16 +66,36 @@ export default function Home() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [allowZoom, setAllowZoom] = useState(false);
+  const [brandActive, setBrandActive] = useState(false);
+  const brandTimer = useRef(null);
   const pending = useRef(false);
   const textarea = useRef(null);
   const output = useRef(null);
+  useEffect(() => () => clearTimeout(brandTimer.current), []);
+  function activateBrand() {
+    touchFeedback(10);
+    clearTimeout(brandTimer.current);
+    setBrandActive(true);
+    brandTimer.current = setTimeout(() => setBrandActive(false), 550);
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+  function enterText(value) {
+    if (!text.trim() && value.trim()) touchFeedback(8);
+    changeText(value);
+  }
+  function fillExample() {
+    touchFeedback(10);
+    changeText(EXAMPLE);
+  }
   function changeText(value) {
     setText(value); setError(''); setResult(null);
   }
   async function analyze(event) {
     event.preventDefault();
     if (pending.current) return;
-    if (!text.trim()) { setError('Введите текст встречи.'); textarea.current?.focus(); return; }
+    if (!text.trim()) { touchFeedback([14, 30, 14]); setError('Введите текст встречи.'); textarea.current?.focus(); return; }
+    touchFeedback(12);
     pending.current = true; setLoading(true); setError(''); setResult(null);
     if (window.matchMedia('(max-width: 850px)').matches) textarea.current?.blur();
     try {
@@ -95,22 +120,22 @@ export default function Home() {
     const type = event.pointerType === 'mouse' ? 'mouse' : 'touch';
     if (document.documentElement.dataset.input !== type) document.documentElement.dataset.input = type;
   }
-  return <div className="shell" onPointerOver={pointer}>
-    <header className="bar"><span className="mini-brand"><span className="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M3 9c6-7 11 7 17 0s9-2 9-2M3 16c6-7 11 7 17 0s9-2 9-2M3 23c6-7 11 7 17 0s9-2 9-2" stroke="#191e1c" strokeWidth="1.8" strokeLinecap="round"/></svg></span>Нить</span><span className="preview">Разбор встреч</span></header>
+  return <div className={allowZoom ? 'shell zoom-enabled' : 'shell'} data-brand-active={brandActive || undefined} onPointerOver={pointer}>
+    <header className="bar"><button type="button" className="mini-brand brand-tap" onClick={activateBrand} aria-label="Нить — к началу страницы"><span className="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M3 9c6-7 11 7 17 0s9-2 9-2M3 16c6-7 11 7 17 0s9-2 9-2M3 23c6-7 11 7 17 0s9-2 9-2" stroke="#191e1c" strokeWidth="1.8" strokeLinecap="round"/></svg></span>Нить</button><span className="preview">Разбор встреч</span></header>
     <main>
-      <div className="hero"><div><h1 className="wordmark" aria-label="Нить">Нить<span className="period">.</span></h1><p>Из разговора — в ясный план действий.</p></div><ThreadArt/></div>
+      <div className="hero"><div><h1 className="wordmark" aria-label="Нить"><button type="button" className="wordmark-tap brand-tap" onClick={activateBrand} aria-label="Нить — к началу страницы">Нить<span className="period">.</span></button></h1><p>Из разговора — в ясный план действий.</p></div><ThreadArt/></div>
       <div className="workspace">
         <form className="panel" aria-labelledby="input-title" onSubmit={analyze}>
-          <div className="panel-top"><h2 className="panel-title" id="input-title"><span className="step" aria-hidden="true">01</span>Текст встречи</h2><button className="secondary" type="button" disabled={loading} onClick={() => changeText(EXAMPLE)}>{text === EXAMPLE ? 'Пример заполнен' : 'Заполнить пример'}</button></div>
+          <div className="panel-top"><h2 className="panel-title" id="input-title"><span className="step" aria-hidden="true">01</span>Текст встречи</h2><button className="secondary" type="button" disabled={loading} onClick={fillExample}>{text === EXAMPLE ? 'Пример заполнен' : 'Заполнить пример'}</button></div>
           <label className="sr-only" htmlFor="transcript">Расшифровка встречи</label>
-          <textarea id="transcript" ref={textarea} maxLength={MAX} value={text} onChange={e => changeText(e.target.value)} disabled={loading} placeholder="Вставьте текст встречи…" aria-describedby="input-counter privacy-info" aria-invalid={Boolean(error && !text.trim())}/>
-          <div className="counter" id="input-counter"><span>До 20 000 символов</span><span>{text.length.toLocaleString('ru-RU')} символов</span></div>
-          <button className="primary" type="submit" disabled={loading}><span>{loading ? 'Разбираем встречу…' : 'Разобрать встречу'}</span><span className="arrow" aria-hidden="true">{loading ? <span className="spinner"/> : <Arrow/>}</span></button>
+          <textarea id="transcript" ref={textarea} maxLength={MAX} value={text} data-has-text={Boolean(text.trim())} onChange={e => enterText(e.target.value)} disabled={loading} placeholder="Вставьте текст встречи…" aria-describedby="input-counter privacy-info" aria-invalid={Boolean(error && !text.trim())}/>
+          <div className="counter" id="input-counter" data-has-text={Boolean(text.trim())}><span>До 20 000 символов</span><span>{text.length.toLocaleString('ru-RU')} символов</span></div>
+          <button className="primary" type="submit" disabled={loading} data-complete={Boolean(result)}><span>{loading ? 'Разбираем встречу…' : 'Разобрать встречу'}</span><span className="arrow" aria-hidden="true">{loading ? <span className="spinner"/> : <Arrow/>}</span></button>
           <p className="notice" id="privacy-info">Не вставляйте конфиденциальные данные: текст обрабатывает внешняя модель.</p>
           <p className={loading ? 'feedback info' : 'feedback'} role={error ? 'alert' : 'status'}>{error || (loading ? 'Анализируем текст и проверяем результат…' : '')}</p>
         </form>
         <section className="panel" ref={output} aria-labelledby="output-title" aria-busy={loading}>
-          <div className="panel-top"><h2 className="panel-title" id="output-title"><span className="step" aria-hidden="true">02</span>Итоги встречи</h2><span className="badge">{loading ? 'В работе' : result ? 'Готово' : 'Ожидание'}</span></div>
+          <div className="panel-top"><h2 className="panel-title" id="output-title"><span className="step" aria-hidden="true">02</span>Итоги встречи</h2><span className="badge" data-complete={Boolean(result)}>{loading ? 'В работе' : result ? 'Готово' : 'Ожидание'}</span></div>
           {result ? <div aria-live="polite">
             <section className="result-summary"><h3 className="subhead">Краткое резюме</h3><div className="summary-copy">{summarySentences(result.summary).map((sentence, i) => <p className="summary-text" key={i}>{sentence}</p>)}</div></section>
             <div className="taskgroup-title">Задачи <span className="task-count">{result.tasks.length} {plural(result.tasks.length)}</span></div>
@@ -120,6 +145,6 @@ export default function Home() {
         </section>
       </div>
     </main>
-    <footer className="foot"><span>Нить · итоги встреч</span><span>ИИ через Groq</span></footer>
+    <footer className="foot"><span>Нить · итоги встреч</span><span>ИИ через Groq</span><button type="button" className="zoom-toggle" aria-pressed={allowZoom} onClick={() => { touchFeedback(8); setAllowZoom(value => !value); }}>Масштаб страницы: {allowZoom ? 'вкл.' : 'выкл.'}</button></footer>
   </div>;
 }

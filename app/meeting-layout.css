@@ -108,3 +108,57 @@
   .panel-top .secondary { margin-left: auto; }
   .counter { font-size: 11px; }
 }
+
+/* The logo is also a keyboard-accessible return-to-top control. */
+.brand-tap { border: 0; background: none; padding: 0; color: inherit; }
+.wordmark-tap { font: inherit; letter-spacing: inherit; color: inherit; line-height: inherit; text-align: left; }
+.mini-brand.brand-tap { min-height: 44px; }
+.brand-tap .mark path { transition: stroke 180ms ease; }
+.shell[data-brand-active="true"] .wordmark .period,
+.wordmark-tap:active .period { color: #a9de59; -webkit-text-stroke: 1px #232b25; }
+.shell[data-brand-active="true"] .mark path,
+.mini-brand:active .mark path { stroke: #659f24; }
+.zoom-toggle { display: none; }
+
+@media (max-width: 850px) and (hover: none) and (pointer: coarse) {
+  .shell { min-height: 100dvh; }
+  .shell:not(.zoom-enabled), .shell:not(.zoom-enabled) #transcript { touch-action: pan-x pan-y; }
+  .foot { align-items: center; flex-wrap: wrap; gap: 5px 12px; }
+  .zoom-toggle {
+    display: block;
+    min-height: 44px;
+    width: 100%;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    padding: 4px 0;
+    text-align: left;
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 850px) {
+  .workspace #transcript[data-has-text="true"] { border-color: #9eb986; }
+  .workspace #transcript[aria-invalid="true"] { border-color: #a94d39; box-shadow: 0 0 0 2px #f4d8d1; }
+  .counter[data-has-text="true"] span:last-child { color: #3e6021; font-weight: 700; }
+  .primary:not(:disabled):active { background: #8ed936; box-shadow: 0 1px 0 #20271d, 0 0 0 3px #dcefb6; }
+  .secondary:not(:disabled):active { background: #e4f3cd; color: #23351b; }
+  .badge[data-complete="true"] { background: #d7edb3; color: #31551b; }
+}
+@keyframes logo-feedback {
+  0%, 100% { transform: none; }
+  45% { transform: translateY(-4px) scale(1.1); }
+}
+@keyframes submit-confirm {
+  0%, 100% { box-shadow: 0 3px 0 #20271d; }
+  45% { box-shadow: 0 3px 0 #20271d, 0 0 0 4px #dcefb6; background: #a4e855; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell[data-brand-active="true"] .wordmark .period { animation: logo-feedback 500ms ease-out; }
+}
+@media (max-width: 850px) and (prefers-reduced-motion: no-preference) {
+  .workspace #transcript { transition: border-color 180ms ease, box-shadow 180ms ease; }
+  .primary[data-complete="true"] { animation: submit-confirm 650ms ease-out; }
+}
